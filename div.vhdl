@@ -1,10 +1,10 @@
-entity divider8 is
+entity divider is
     port ( A : in  bit_vector(7 downto 0);
            B : in  bit_vector(7 downto 0);
            Q : out bit_vector(7 downto 0));
-end divider8;
+end divider;
 
-architecture Wiring of divider8 is
+architecture Wiring of divider is
     type rem_arr_t is array (0 to 8) of bit_vector(8 downto 0);
 
     signal rem_stage : rem_arr_t := (others => (others => '0'));

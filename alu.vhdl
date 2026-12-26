@@ -3,8 +3,6 @@ entity alu is
            B   : in  bit_vector(7 downto 0);
     -- SHF (11), XOR (10), OR (9), AND (8), EQU (7), NEQ (6), GT (5), LT (4), Add (3), Sub (2), Mul (1), Div (0)
            OP  : in  bit_vector(11 downto 0);
-           -- UXN Instruction Modifiers
-           MODF: in  bit_vector(2 downto 0);
            -- Reserved Status Flags, Carry (3)
            SFLG: out bit_vector(3 downto 0);
            RES : out bit_vector(7 downto 0));
@@ -35,7 +33,7 @@ architecture Wiring of alu is
                C  : out bit);
     end component;
 
-    component divider8
+    component divider
         port ( A : in  bit_vector(7 downto 0);
                B : in  bit_vector(7 downto 0);
                Q : out bit_vector(7 downto 0));
@@ -56,13 +54,16 @@ architecture Wiring of alu is
     signal greater : bit := '0';
     signal lesser  : bit := '0';
     signal equal   : bit := '0';
+
+    signal addsubc : bit := '0';
+    signal mulcarry: bit := '0';
 begin
     addsubphy : addsubber  port map ( A    => A,
                                       B    => B,
                                       SUB  => OP(2),
                                       CIN  => '0',
                                       SUM  => addsub_res,
-                                      COUT => open);
+                                      COUT => addsubc);
 
     comphy    : comparator port map ( A    => A,
                                       B    => B,
@@ -73,15 +74,17 @@ begin
     mulphy    : mul        port map ( A    => A,
                                       B    => B,
                                       R    => mul_res,
-                                      C    => open);
+                                      C    => mulcarry);
 
-    divphy    : divider8   port map ( A => A,
+    divphy    : divider    port map ( A => A,
                                       B => B,
                                       Q => div_res);
 
     shfphy    : shf        port map ( A   => A,
                                       B   => B,
                                       RES => shf_res);
+
+    SFLG(3) <= addsubc or mulcarry;
 
     compare_res(0) <=    (OP(7) and     equal  )
                       or (OP(6) and not equal  )

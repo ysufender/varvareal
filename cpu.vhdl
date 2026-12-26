@@ -26,11 +26,13 @@ architecture Wiring of cpu is
                -- Read (7), Write (6), Invert (5), ShiftR (4), ShiftL (3), Inc (2), Dcr (1), Reset (0)
                FLG : in  bit_vector(7 downto 0);
                DAT : out bit_vector(15 downto 0));
+
     end component;
 
     component counter
         port ( RST : in  bit;
                CLK : in  bit;
+
                CTR : out bit_vector(7 downto 0));
     end component;
 
@@ -42,6 +44,7 @@ architecture Wiring of cpu is
     component alu
         port ( A   : in  bit_vector(7 downto 0);
                B   : in  bit_vector(7 downto 0);
+
                OP  : in  bit_vector(11 downto 0);
                -- UXN Instruction Modifiers
                MODF: in  bit_vector(2 downto 0);
@@ -50,81 +53,119 @@ architecture Wiring of cpu is
                RES : out bit_vector(7 downto 0));
     end component;
 
+    component alu_ext
+        port ( A    : in  bit_vector(15 downto 0);
+               B    : in  bit_vector(15 downto 0);
+               OP   : in  bit_vector(11 downto 0);
+               MODF : in  bit_vector(2 downto 0);
+               SFLG : out bit_vector(3 downto 0);
+               RES  : out bit_vector(15 downto 0));
+    end component;
+
     component stack
+
         port ( CLK  : in  bit;
                RST  : in  bit;
                PUSH : in  bit;
                POP  : in  bit;
+               SWP2 : in  bit;
+               ROT2 : in  bit;
                DIN  : in  bit_vector(7 downto 0);
+
                T0   : out bit_vector(7 downto 0);
                T1   : out bit_vector(7 downto 0);
                T2   : out bit_vector(7 downto 0);
                T3   : out bit_vector(7 downto 0);
+               T4   : out bit_vector(7 downto 0);
+               T5   : out bit_vector(7 downto 0);
                SP   : out bit_vector(7 downto 0));
+
     end component;
 
-    constant alu_one : bit_vector(7 downto 0) := "00000001";
+    constant alu_one  : bit_vector(7 downto 0)   := "00000001";
 
-    signal alu_a      : bit_vector(7 downto 0)   := "00000000";
-    signal alu_b      : bit_vector(7 downto 0)   := "00000000";
-    signal alu_op     : bit_vector(11 downto 0)  := "000000000000";
-    signal alu_modf   : bit_vector(2 downto 0)   := "000";
-    signal alu_sflg   : bit_vector(3 downto 0)   := "0000";
-    signal alu_res    : bit_vector(7 downto 0)   := "00000000";
+    signal alu_a      : bit_vector(7 downto 0)   := (others => '0');
+    signal alu_b      : bit_vector(7 downto 0)   := (others => '0');
+    signal alu_op     : bit_vector(11 downto 0)  := (others => '0');
+    signal alu_modf   : bit_vector(2 downto 0)   := (others => '0');
+    signal alu_sflg   : bit_vector(3 downto 0)   := (others => '0');
+    signal alu_res    : bit_vector(7 downto 0)   := (others => '0');
+
+    signal alu_ext_a    : bit_vector(15 downto 0) := (others => '0');
+    signal alu_ext_b    : bit_vector(15 downto 0) := (others => '0');
+    signal alu_ext_sflg : bit_vector(3 downto 0)  := (others => '0');
+    signal alu_ext_res  : bit_vector(15 downto 0) := (others => '0');
+
 
     signal wst_push   : bit                      := '0';
     signal wst_pop    : bit                      := '0';
-    signal wst_din    : bit_vector(7 downto 0)   := "00000000";
-    signal wst_t0     : bit_vector(7 downto 0)   := "00000000";
-    signal wst_t1     : bit_vector(7 downto 0)   := "00000000";
-    signal wst_t2     : bit_vector(7 downto 0)   := "00000000";
-    signal wst_t3     : bit_vector(7 downto 0)   := "00000000";
-    signal wsp_out    : bit_vector(7 downto 0)   := "00000000";
+    signal wst_din    : bit_vector(7 downto 0)   := (others => '0');
+    signal wst_t0     : bit_vector(7 downto 0)   := (others => '0');
+    signal wst_t1     : bit_vector(7 downto 0)   := (others => '0');
+    signal wst_t2     : bit_vector(7 downto 0)   := (others => '0');
+    signal wst_t3     : bit_vector(7 downto 0)   := (others => '0');
+    signal wst_t4     : bit_vector(7 downto 0)   := (others => '0');
+    signal wst_t5     : bit_vector(7 downto 0)   := (others => '0');
+    signal wst_swp2   : bit                      := '0';
+    signal wst_rot2   : bit                      := '0';
+    signal wsp_out    : bit_vector(7 downto 0)   := (others => '0');
 
     signal rst_push   : bit                      := '0';
     signal rst_pop    : bit                      := '0';
-    signal rst_din    : bit_vector(7 downto 0)   := "00000000";
-    signal rst_t0     : bit_vector(7 downto 0)   := "00000000";
-    signal rst_t1     : bit_vector(7 downto 0)   := "00000000";
-    signal rst_t2     : bit_vector(7 downto 0)   := "00000000";
-    signal rst_t3     : bit_vector(7 downto 0)   := "00000000";
-    signal rsp_out    : bit_vector(7 downto 0)   := "00000000";
+    signal rst_din    : bit_vector(7 downto 0)   := (others => '0');
+    signal rst_t0     : bit_vector(7 downto 0)   := (others => '0');
+    signal rst_t1     : bit_vector(7 downto 0)   := (others => '0');
+    signal rst_t2     : bit_vector(7 downto 0)   := (others => '0');
+    signal rst_t3     : bit_vector(7 downto 0)   := (others => '0');
+    signal rst_t4     : bit_vector(7 downto 0)   := (others => '0');
+    signal rst_t5     : bit_vector(7 downto 0)   := (others => '0');
+    signal rst_swp2   : bit                      := '0';
+    signal rst_rot2   : bit                      := '0';
+    signal rsp_out    : bit_vector(7 downto 0)   := (others => '0');
 
-    signal src_t0     : bit_vector(7 downto 0)   := "00000000";
-    signal src_t1     : bit_vector(7 downto 0)   := "00000000";
-    signal src_t2     : bit_vector(7 downto 0)   := "00000000";
-    signal src_t3     : bit_vector(7 downto 0)   := "00000000";
+    signal src_t0     : bit_vector(7 downto 0)   := (others => '0');
+    signal src_t1     : bit_vector(7 downto 0)   := (others => '0');
+    signal src_t2     : bit_vector(7 downto 0)   := (others => '0');
+    signal src_t3     : bit_vector(7 downto 0)   := (others => '0');
+    signal src_t4     : bit_vector(7 downto 0)   := (others => '0');
+    signal src_t5     : bit_vector(7 downto 0)   := (others => '0');
     signal src_push   : bit                      := '0';
     signal src_pop    : bit                      := '0';
-    signal src_din    : bit_vector(7 downto 0)   := "00000000";
+    signal src_din    : bit_vector(7 downto 0)   := (others => '0');
     signal dst_push   : bit                      := '0';
-    signal dst_din    : bit_vector(7 downto 0)   := "00000000";
+    signal dst_din    : bit_vector(7 downto 0)   := (others => '0');
 
-    signal dbus_in    : bit_vector(7 downto 0)   := "00000000";
-    signal dbus_out   : bit_vector(23 downto 0)  := "000000000000000000000000";
-    signal rflg_out   : bit_vector(7 downto 0)   := "00000000";
+    signal dbus_in    : bit_vector(7 downto 0)   := (others => '0');
+    signal dbus_out   : bit_vector(23 downto 0)  := (others => '0');
+    signal rflg_out   : bit_vector(7 downto 0)   := (others => '0');
 
-    signal tmp0_in    : bit_vector(7 downto 0)   := "00000000";
-    signal tmp0_out   : bit_vector(7 downto 0)   := "00000000";
-    signal tmp0_flg   : bit_vector(7 downto 0)   := "00000000";
-    signal tmp1_in    : bit_vector(7 downto 0)   := "00000000";
-    signal tmp1_out   : bit_vector(7 downto 0)   := "00000000";
-    signal tmp1_flg   : bit_vector(7 downto 0)   := "00000000";
-    signal tmp2_in    : bit_vector(7 downto 0)   := "00000000";
-    signal tmp2_out   : bit_vector(7 downto 0)   := "00000000";
-    signal tmp2_flg   : bit_vector(7 downto 0)   := "00000000";
-    signal tmp3_in    : bit_vector(7 downto 0)   := "00000000";
-    signal tmp3_out   : bit_vector(7 downto 0)   := "00000000";
-    signal tmp3_flg   : bit_vector(7 downto 0)   := "00000000";
+    signal tmp0_in    : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp0_out   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp0_flg   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp1_in    : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp1_out   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp1_flg   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp2_in    : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp2_out   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp2_flg   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp3_in    : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp3_out   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp3_flg   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp4_in    : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp4_out   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp4_flg   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp5_in    : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp5_out   : bit_vector(7 downto 0)   := (others => '0');
+    signal tmp5_flg   : bit_vector(7 downto 0)   := (others => '0');
 
-    signal pc_in      : bit_vector(15 downto 0)  := "0000000100000000";
-    signal pc_out     : bit_vector(15 downto 0)  := "0000000000000000";
-    signal pc_stat    : bit_vector(7 downto 0)   := "00000000";
-    signal ir_in      : bit_vector(7 downto 0)   := "00000000";
-    signal ir_out     : bit_vector(7 downto 0)   := "00000000";
-    signal ir_stat    : bit_vector(7 downto 0)   := "00000000";
+    signal pc_in      : bit_vector(15 downto 0)  := (others => '0');
+    signal pc_out     : bit_vector(15 downto 0)  := (others => '0');
+    signal pc_stat    : bit_vector(7 downto 0)   := (others => '0');
+    signal ir_in      : bit_vector(7 downto 0)   := (others => '0');
+    signal ir_out     : bit_vector(7 downto 0)   := (others => '0');
+    signal ir_stat    : bit_vector(7 downto 0)   := (others => '0');
 
-    signal op_sel     : bit_vector(31 downto 0)  := "00000000000000000000000000000000";
+    signal op_sel     : bit_vector(31 downto 0)  := (others => '0');
     signal mode_keep  : bit                     := '0';
     signal mode_ret   : bit                     := '0';
     signal mode_short : bit                     := '0';
@@ -152,8 +193,8 @@ architecture Wiring of cpu is
     signal inc_push4     : bit := '0';
     signal inc_push5     : bit := '0';
     signal inc_carry     : bit := '0';
-    signal inc_chain     : bit_vector(8 downto 0) := "000000000";
-    signal inc_high      : bit_vector(7 downto 0) := "00000000";
+    signal inc_chain     : bit_vector(8 downto 0) := (others => '0');
+    signal inc_high      : bit_vector(7 downto 0) := (others => '0');
 
     signal nip_op        : bit := '0';
     signal nip_capture   : bit := '0';
@@ -175,6 +216,15 @@ architecture Wiring of cpu is
     signal swp_push1     : bit := '0';
     signal swp_push2     : bit := '0';
 
+    signal swp2_op       : bit := '0';
+    signal swp2_capture  : bit := '0';
+    signal swp2_direct   : bit := '0';
+    signal swp2_push1    : bit := '0';
+
+    signal swp2_push2    : bit := '0';
+    signal swp2_push3    : bit := '0';
+    signal swp2_push4    : bit := '0';
+
     signal rot_op        : bit := '0';
     signal rot_capture   : bit := '0';
     signal rot_pop1      : bit := '0';
@@ -183,6 +233,16 @@ architecture Wiring of cpu is
     signal rot_push1     : bit := '0';
     signal rot_push2     : bit := '0';
     signal rot_push3     : bit := '0';
+
+    signal rot2_op       : bit := '0';
+    signal rot2_capture  : bit := '0';
+    signal rot2_direct   : bit := '0';
+    signal rot2_push1    : bit := '0';
+    signal rot2_push2    : bit := '0';
+    signal rot2_push3    : bit := '0';
+    signal rot2_push4    : bit := '0';
+    signal rot2_push5    : bit := '0';
+    signal rot2_push6    : bit := '0';
 
     signal dup_op        : bit := '0';
     signal dup_capture   : bit := '0';
@@ -210,6 +270,7 @@ architecture Wiring of cpu is
     signal sth_pop1      : bit := '0';
     signal sth_pop2      : bit := '0';
     signal sth_push1     : bit := '0';
+
     signal sth_push2     : bit := '0';
     signal sth_push3     : bit := '0';
 
@@ -217,9 +278,12 @@ architecture Wiring of cpu is
     signal ari_capture   : bit := '0';
     signal ari_pop1      : bit := '0';
     signal ari_pop2      : bit := '0';
-    signal ari_push      : bit := '0';
+    signal ari_pop3      : bit := '0';
+    signal ari_pop4      : bit := '0';
+    signal ari_push1     : bit := '0';
+    signal ari_push2     : bit := '0';
 
-    signal cycle         : bit_vector(7 downto 0) := "00000001";
+    signal cycle         : bit_vector(7 downto 0) := (others => '0');
     signal rst_en        : bit := '0';
     signal pc_read       : bit := '0';
     signal pc_inc        : bit := '0';
@@ -231,22 +295,30 @@ begin
                                    RST  => RST,
                                    PUSH => wst_push,
                                    POP  => wst_pop,
+                                   SWP2 => wst_swp2,
+                                   ROT2 => wst_rot2,
                                    DIN  => wst_din,
                                    T0   => wst_t0,
                                    T1   => wst_t1,
                                    T2   => wst_t2,
                                    T3   => wst_t3,
+                                   T4   => wst_t4,
+                                   T5   => wst_t5,
                                    SP   => wsp_out );
 
     ret_st   : stack    port map ( CLK  => CLK,
                                    RST  => RST,
                                    PUSH => rst_push,
                                    POP  => rst_pop,
+                                   SWP2 => rst_swp2,
+                                   ROT2 => rst_rot2,
                                    DIN  => rst_din,
                                    T0   => rst_t0,
                                    T1   => rst_t1,
                                    T2   => rst_t2,
                                    T3   => rst_t3,
+                                   T4   => rst_t4,
+                                   T5   => rst_t5,
                                    SP   => rsp_out );
 
     pcr      : gpr_ext  port map ( PL => pc_in,
@@ -259,10 +331,13 @@ begin
                                    FLG => ir_stat,
                                    DAT => ir_out );
 
+
     tmp0_reg : gpr      port map ( PL => tmp0_in,
+
                                    CLK => CLK,
                                    FLG => tmp0_flg,
                                    DAT => tmp0_out );
+
 
     tmp1_reg : gpr      port map ( PL => tmp1_in,
                                    CLK => CLK,
@@ -279,6 +354,16 @@ begin
                                    FLG => tmp3_flg,
                                    DAT => tmp3_out );
 
+    tmp4_reg : gpr      port map ( PL => tmp4_in,
+                                   CLK => CLK,
+                                   FLG => tmp4_flg,
+                                   DAT => tmp4_out );
+
+    tmp5_reg : gpr      port map ( PL => tmp5_in,
+                                   CLK => CLK,
+                                   FLG => tmp5_flg,
+                                   DAT => tmp5_out );
+
     cycle_ctr : counter port map ( RST => rst_en,
                                    CLK => CLK,
                                    CTR => cycle );
@@ -293,24 +378,31 @@ begin
                                    SFLG => alu_sflg,
                                    RES  => alu_res );
 
+    aluphy_ext : alu_ext port map ( A    => alu_ext_a,
+                                    B    => alu_ext_b,
+                                    OP   => alu_op,
+                                    MODF => alu_modf,
+                                    SFLG => alu_ext_sflg,
+                                    RES  => alu_ext_res );
+
     ---
     --- Instruction Decoding
     ---
-    mode_keep  <= ir_out(7);
-    mode_ret   <= ir_out(6);
-    mode_short <= ir_out(5);
+    mode_keep   <= ir_out(7);
+    mode_ret    <= ir_out(6);
+    mode_short  <= ir_out(5);
 
-    lit_op    <= op_sel(0) and ir_out(7) and not RST;
-    lit_read1 <= lit_op and not mode_short and cycle(2);
-    lit_read2 <= lit_op and     mode_short and cycle(2);
-    lit_read3 <= lit_op and     mode_short and cycle(3);
-    lit_push1 <= lit_op and not mode_short and cycle(3);
-    lit_push2 <= lit_op and     mode_short and cycle(3);
-    lit_push3 <= lit_op and     mode_short and cycle(4);
+    lit_op      <= op_sel(0) and ir_out(7) and not RST;
+    lit_read1   <= lit_op and not mode_short and cycle(2);
+    lit_read2   <= lit_op and     mode_short and cycle(2);
+    lit_read3   <= lit_op and     mode_short and cycle(3);
+    lit_push1   <= lit_op and not mode_short and cycle(3);
+    lit_push2   <= lit_op and     mode_short and cycle(3);
+    lit_push3   <= lit_op and     mode_short and cycle(4);
 
-    pop_op    <= op_sel(2) and not RST;
-    pop_exec1 <= pop_op and not mode_keep and cycle(1);
-    pop_exec2 <= pop_op and mode_short and not mode_keep and cycle(2);
+    pop_op      <= op_sel(2) and not RST;
+    pop_exec1   <= pop_op and not mode_keep and cycle(1);
+    pop_exec2   <= pop_op and mode_short and not mode_keep and cycle(2);
 
     inc_op      <= op_sel(1) and not RST;
     inc_capture <= inc_op and cycle(1);
@@ -324,12 +416,14 @@ begin
 
     nip_op      <= op_sel(3) and not RST;
     nip_capture <= nip_op and cycle(1);
+
     nip_pop1    <= nip_op and not mode_keep and cycle(1);
     nip_pop2    <= nip_op and not mode_keep and cycle(2);
     nip_pop3    <= nip_op and mode_short and not mode_keep and cycle(3);
     nip_pop4    <= nip_op and mode_short and not mode_keep and cycle(4);
     nip_push1   <= nip_op and not mode_short and not mode_keep and cycle(3);
     nip_push2   <= nip_op and not mode_short and mode_keep and cycle(2);
+
     nip_push3   <= nip_op and mode_short and not mode_keep and cycle(5);
     nip_push4   <= nip_op and mode_short and not mode_keep and cycle(6);
     nip_push5   <= nip_op and mode_short and mode_keep and cycle(2);
@@ -342,6 +436,7 @@ begin
     swp_push1   <= swp_op and ((not mode_keep and cycle(3)) or (mode_keep and cycle(2)));
     swp_push2   <= swp_op and ((not mode_keep and cycle(4)) or (mode_keep and cycle(3)));
 
+
     rot_op      <= op_sel(5) and not mode_short and not RST;
     rot_capture <= rot_op and cycle(1);
     rot_pop1    <= rot_op and not mode_keep and cycle(1);
@@ -351,12 +446,31 @@ begin
     rot_push2   <= rot_op and ((not mode_keep and cycle(5)) or (mode_keep and cycle(3)));
     rot_push3   <= rot_op and ((not mode_keep and cycle(6)) or (mode_keep and cycle(4)));
 
+    swp2_op      <= op_sel(4) and mode_short and not RST;
+    swp2_capture <= swp2_op and mode_keep and cycle(1);
+    swp2_direct  <= swp2_op and not mode_keep and cycle(1);
+    swp2_push1   <= swp2_op and mode_keep and cycle(2);
+    swp2_push2   <= swp2_op and mode_keep and cycle(3);
+    swp2_push3   <= swp2_op and mode_keep and cycle(4);
+    swp2_push4   <= swp2_op and mode_keep and cycle(5);
+
+    rot2_op      <= op_sel(5) and mode_short and not RST;
+    rot2_capture <= rot2_op and mode_keep and cycle(1);
+    rot2_direct  <= rot2_op and not mode_keep and cycle(1);
+    rot2_push1   <= rot2_op and mode_keep and cycle(2);
+    rot2_push2   <= rot2_op and mode_keep and cycle(3);
+    rot2_push3   <= rot2_op and mode_keep and cycle(4);
+    rot2_push4   <= rot2_op and mode_keep and cycle(5);
+    rot2_push5   <= rot2_op and mode_keep and cycle(6);
+    rot2_push6   <= rot2_op and mode_keep and cycle(7);
+
     dup_op      <= op_sel(6) and not RST;
     dup_capture <= dup_op and mode_short and cycle(1);
     dup_push1   <= dup_op and not mode_short and cycle(1);
     dup_push2   <= dup_op and not mode_short and mode_keep and cycle(2);
     dup_push3   <= dup_op and mode_short and cycle(2);
     dup_push4   <= dup_op and mode_short and cycle(3);
+
     dup_push5   <= dup_op and mode_short and mode_keep and cycle(4);
     dup_push6   <= dup_op and mode_short and mode_keep and cycle(5);
 
@@ -375,19 +489,30 @@ begin
     sth_op      <= op_sel(15) and not RST;
     sth_capture <= sth_op and cycle(1);
     sth_pop1    <= sth_op and not mode_keep and cycle(1);
+
     sth_pop2    <= sth_op and mode_short and not mode_keep and cycle(2);
     sth_push1   <= sth_op and not mode_short and cycle(2);
     sth_push2   <= sth_op and mode_short and ((not mode_keep and cycle(3)) or (mode_keep and cycle(2)));
     sth_push3   <= sth_op and mode_short and ((not mode_keep and cycle(4)) or (mode_keep and cycle(3)));
 
-    ari_op <= (   op_sel(8)  or op_sel(9)  or op_sel(10) or op_sel(11)
-               or op_sel(24) or op_sel(25) or op_sel(26) or op_sel(27)
-               or op_sel(28) or op_sel(29) or op_sel(30) or op_sel(31))
-               and not mode_short and not RST;
+    ari_op      <= (   op_sel(8)  or op_sel(9)  or op_sel(10) or op_sel(11)
+                    or op_sel(24) or op_sel(25) or op_sel(26) or op_sel(27)
+                    or op_sel(28) or op_sel(29) or op_sel(30) or op_sel(31))
+                    and not RST;
     ari_capture <= ari_op and cycle(1);
     ari_pop1    <= ari_op and not mode_keep and cycle(1);
     ari_pop2    <= ari_op and not mode_keep and cycle(2);
-    ari_push    <= ari_op and ((not mode_keep and cycle(3)) or (mode_keep and cycle(2)));
+    ari_pop3    <= ari_op and mode_short and not mode_keep and cycle(3);
+    ari_pop4    <= ari_op and mode_short and not mode_keep and not op_sel(31) and cycle(4);
+    ari_push1   <= (ari_op and not mode_short and not mode_keep and cycle(3))
+                or (ari_op and not mode_short and mode_keep and cycle(2))
+                or (ari_op and mode_short and mode_keep and cycle(2))
+                or (ari_op and mode_short and not mode_keep and op_sel(31) and cycle(4))
+                or (ari_op and mode_short and not mode_keep and not op_sel(31) and cycle(5));
+
+    ari_push2   <= (ari_op and mode_short and mode_keep and cycle(3))
+                or (ari_op and mode_short and not mode_keep and op_sel(31) and cycle(5))
+                or (ari_op and mode_short and not mode_keep and not op_sel(31) and cycle(6));
 
     ---
     --- ALU Connections
@@ -398,6 +523,14 @@ begin
     end generate alu_a_gen;
 
     alu_modf <= ir_out(7 downto 5);
+
+    alu_ext_a_gen : for i in 0 to 7 generate
+        alu_ext_a(i)     <= (src_t1(i) and op_sel(31)) or (src_t2(i) and not op_sel(31));
+        alu_ext_a(i + 8) <= (src_t2(i) and op_sel(31)) or (src_t3(i) and not op_sel(31));
+
+        alu_ext_b(i)     <= src_t0(i);
+        alu_ext_b(i + 8) <= src_t1(i) and not op_sel(31);
+    end generate alu_ext_a_gen;
 
     alu_op(11) <= op_sel(31);
     alu_op(10) <= op_sel(30);
@@ -413,6 +546,7 @@ begin
     alu_op(0)  <= op_sel(27);
 
     inc_carry <= src_t0(7) and src_t0(6) and src_t0(5) and src_t0(4)
+
                and src_t0(3) and src_t0(2) and src_t0(1) and src_t0(0);
     inc_chain(0) <= inc_carry;
 
@@ -423,25 +557,41 @@ begin
 
     ---
     --- Temporary Registers
+
     ---
     tmp0_in_gen : for i in 0 to 7 generate
-        tmp0_in(i) <= ((inc_capture or ari_capture) and alu_res(i))
-                    or ((nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture) and src_t0(i));
+        tmp0_in(i) <= (inc_capture and alu_res(i))
+                    or ((ari_capture and not mode_short) and alu_res(i))
+                    or ((ari_capture and mode_short) and alu_ext_res(i))
+                    or ((nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture
+                         or swp2_capture or rot2_capture) and src_t0(i));
 
         tmp1_in(i) <= ((inc_capture and mode_short) and inc_high(i))
-                    or ((not (inc_capture and mode_short)) and (nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture) and src_t1(i));
+                    or ((ari_capture and mode_short) and alu_ext_res(i + 8))
 
-        tmp2_in(i) <= ((rot_capture or ovr_capture) and src_t2(i)) or (lit_read3 and DIN(i));
-        tmp3_in(i) <= (ovr_capture and src_t3(i)) or ((lit_read1 or lit_read2) and DIN(i));
+                    or ((not (inc_capture and mode_short) and not (ari_capture and mode_short))
+                        and (nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture
+                             or swp2_capture or rot2_capture)
+
+                        and src_t1(i));
+
+        tmp2_in(i) <= ((rot_capture or ovr_capture or swp2_capture or rot2_capture) and src_t2(i))
+                    or (lit_read3 and DIN(i));
+        tmp3_in(i) <= ((ovr_capture or swp2_capture or rot2_capture) and src_t3(i))
+                    or ((lit_read1 or lit_read2) and DIN(i));
+        tmp4_in(i) <= rot2_capture and src_t4(i);
+        tmp5_in(i) <= rot2_capture and src_t5(i);
     end generate tmp0_in_gen;
 
     tmp0_flg(0) <= RST;
     tmp0_flg(1) <= '0';
     tmp0_flg(2) <= '0';
     tmp0_flg(3) <= '0';
+
     tmp0_flg(4) <= '0';
     tmp0_flg(5) <= '0';
-    tmp0_flg(6) <= inc_capture or ari_capture or nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture;
+    tmp0_flg(6) <= inc_capture or ari_capture or nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture
+                 or swp2_capture or rot2_capture;
     tmp0_flg(7) <= '1';
 
     tmp1_flg(0) <= RST;
@@ -450,7 +600,9 @@ begin
     tmp1_flg(3) <= '0';
     tmp1_flg(4) <= '0';
     tmp1_flg(5) <= '0';
-    tmp1_flg(6) <= inc_capture or nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture;
+    tmp1_flg(6) <= inc_capture or (ari_capture and mode_short)
+                 or nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture
+                 or swp2_capture or rot2_capture;
     tmp1_flg(7) <= '1';
 
     tmp2_flg(0) <= RST;
@@ -459,7 +611,7 @@ begin
     tmp2_flg(3) <= '0';
     tmp2_flg(4) <= '0';
     tmp2_flg(5) <= '0';
-    tmp2_flg(6) <= rot_capture or ovr_capture or lit_read3;
+    tmp2_flg(6) <= rot_capture or ovr_capture or swp2_capture or rot2_capture or lit_read3;
     tmp2_flg(7) <= '1';
 
     tmp3_flg(0) <= RST;
@@ -468,8 +620,28 @@ begin
     tmp3_flg(3) <= '0';
     tmp3_flg(4) <= '0';
     tmp3_flg(5) <= '0';
-    tmp3_flg(6) <= ovr_capture or lit_read1 or lit_read2;
+    tmp3_flg(6) <= ovr_capture or swp2_capture or rot2_capture or lit_read1 or lit_read2;
     tmp3_flg(7) <= '1';
+
+
+    tmp4_flg(0) <= RST;
+    tmp4_flg(1) <= '0';
+    tmp4_flg(2) <= '0';
+    tmp4_flg(3) <= '0';
+    tmp4_flg(4) <= '0';
+    tmp4_flg(5) <= '0';
+    tmp4_flg(6) <= rot2_capture;
+    tmp4_flg(7) <= '1';
+
+    tmp5_flg(0) <= RST;
+    tmp5_flg(1) <= '0';
+    tmp5_flg(2) <= '0';
+    tmp5_flg(3) <= '0';
+    tmp5_flg(4) <= '0';
+    tmp5_flg(5) <= '0';
+    tmp5_flg(6) <= rot2_capture;
+    tmp5_flg(7) <= '1';
+
 
     ---
     --- Stack Selection
@@ -479,15 +651,23 @@ begin
         src_t1(i) <= (not mode_ret and wst_t1(i)) or (mode_ret and rst_t1(i));
         src_t2(i) <= (not mode_ret and wst_t2(i)) or (mode_ret and rst_t2(i));
         src_t3(i) <= (not mode_ret and wst_t3(i)) or (mode_ret and rst_t3(i));
+        src_t4(i) <= (not mode_ret and wst_t4(i)) or (mode_ret and rst_t4(i));
+        src_t5(i) <= (not mode_ret and wst_t5(i)) or (mode_ret and rst_t5(i));
     end generate src_stack_gen;
+
+    wst_swp2 <= not mode_ret and swp2_direct;
+    rst_swp2 <= mode_ret and swp2_direct;
+    wst_rot2 <= not mode_ret and rot2_direct;
+    rst_rot2 <= mode_ret and rot2_direct;
 
     src_pop <=    pop_exec1 or pop_exec2
                or inc_pop1 or inc_pop2
+
                or nip_pop1 or nip_pop2 or nip_pop3 or nip_pop4
                or swp_pop1 or swp_pop2
                or rot_pop1 or rot_pop2 or rot_pop3
                or sth_pop1 or sth_pop2
-               or ari_pop1 or ari_pop2;
+               or ari_pop1 or ari_pop2 or ari_pop3 or ari_pop4;
 
     src_push <=    lit_push1 or lit_push2 or lit_push3
                 or inc_push1 or inc_push2 or inc_push3 or inc_push4 or inc_push5
@@ -497,14 +677,19 @@ begin
                 or dup_push1 or dup_push2 or dup_push3 or dup_push4 or dup_push5 or dup_push6
                 or ovr_push1 or ovr_push2 or ovr_push3 or ovr_push4 or ovr_push5
                 or ovr_push6 or ovr_push7 or ovr_push8 or ovr_push9
-                or ari_push;
+                or swp2_push1 or swp2_push2 or swp2_push3 or swp2_push4
+                or rot2_push1 or rot2_push2 or rot2_push3 or rot2_push4 or rot2_push5 or rot2_push6
+                or ari_push1 or ari_push2;
 
     dst_push <= sth_push1 or sth_push2 or sth_push3;
 
     src_din_gen : for i in 0 to 7 generate
         src_din(i) <=    ((lit_push1 or lit_push2) and tmp3_out(i))
                       or (lit_push3 and tmp2_out(i))
-                      or ((inc_push1 or ari_push or nip_push1 or nip_push2) and tmp0_out(i))
+                      or ((inc_push1 or nip_push1 or nip_push2) and tmp0_out(i))
+                      or (ari_push1 and not mode_short and tmp0_out(i))
+                      or (ari_push1 and mode_short and tmp1_out(i))
+                      or (ari_push2 and tmp0_out(i))
                       or ((inc_push2 or nip_push3 or nip_push5) and tmp1_out(i))
                       or ((inc_push3 or inc_push5 or nip_push4 or nip_push6) and tmp0_out(i))
                       or (inc_push4 and tmp1_out(i))
@@ -525,7 +710,17 @@ begin
                       or (ovr_push6 and mode_short and tmp1_out(i))
                       or (ovr_push7 and mode_short and tmp0_out(i))
                       or (ovr_push8 and mode_short and tmp3_out(i))
-                      or (ovr_push9 and mode_short and tmp2_out(i));
+                      or (ovr_push9 and mode_short and tmp2_out(i))
+                      or (swp2_push1 and tmp1_out(i))
+                      or (swp2_push2 and tmp0_out(i))
+                      or (swp2_push3 and tmp3_out(i))
+                      or (swp2_push4 and tmp2_out(i))
+                      or (rot2_push1 and tmp3_out(i))
+                      or (rot2_push2 and tmp2_out(i))
+                      or (rot2_push3 and tmp1_out(i))
+                      or (rot2_push4 and tmp0_out(i))
+                      or (rot2_push5 and tmp5_out(i))
+                      or (rot2_push6 and tmp4_out(i));
 
         dst_din(i) <= (sth_push1 and not mode_short and tmp0_out(i))
                     or (sth_push2 and mode_short and tmp1_out(i))
@@ -557,6 +752,7 @@ begin
 
     ir_in      <= dbus_in;
     ir_stat(0) <= RST;
+
     ir_stat(1) <= '0';
     ir_stat(2) <= '0';
     ir_stat(3) <= '0';
@@ -567,7 +763,7 @@ begin
 
     dbus_in <= DIN;
 
-    dbus_out(23 downto 16) <= "00000000";
+    dbus_out(23 downto 16) <= (others => '0');
     dbus_out(15 downto 0)  <= pc_out;
     DOUT <= dbus_out;
 
