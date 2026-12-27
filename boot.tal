@@ -1,0 +1,15 @@
+@on-reset ( -> )
+    #05 factorial ( leaves #0078 on stack )
+    BRK
+
+@factorial ( n -- n!* )
+    #0001 ROT
+    &loop ( acc* n -- )
+        DUP #02 LTH ?&done
+        DUP STH
+        #00 SWP MUL2
+        STHr #01 SUB
+        !&loop
+    &done
+    POP
+JMP2r

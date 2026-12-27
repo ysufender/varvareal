@@ -8,7 +8,8 @@ entity cpu is
 
            -- Request Flags
            -- Read (7), Write (6), Invert (5), ShiftR (4), ShiftL (3), Inc (2), Dcr (1), Reset (0)
-           RFLG: out bit_vector(7 downto 0));
+           RFLG: out bit_vector(7 downto 0);
+           SFLG: out bit_vector(7 downto 0));
 end cpu;
 
 architecture Wiring of cpu is
@@ -81,6 +82,41 @@ architecture Wiring of cpu is
     end component;
 
     constant alu_one  : bit_vector(7 downto 0)   := "00000001";
+    constant pc_reset : bit_vector(15 downto 0)  := x"0100";
+
+    function sign_extend8(v : bit_vector(7 downto 0)) return bit_vector is
+        variable r : bit_vector(15 downto 0);
+    begin
+        for i in 0 to 7 loop
+            r(i) := v(i);
+        end loop;
+        for i in 8 to 15 loop
+            r(i) := v(7);
+        end loop;
+        return r;
+    end function sign_extend8;
+
+    function increment8(v : bit_vector(7 downto 0)) return bit_vector is
+        variable r     : bit_vector(7 downto 0);
+        variable carry : bit := '1';
+    begin
+        for i in 0 to 7 loop
+            r(i) := v(i) xor carry;
+            carry := v(i) and carry;
+        end loop;
+        return r;
+    end function increment8;
+
+    function increment16(v : bit_vector(15 downto 0)) return bit_vector is
+        variable r     : bit_vector(15 downto 0);
+        variable carry : bit := '1';
+    begin
+        for i in 0 to 15 loop
+            r(i) := v(i) xor carry;
+            carry := v(i) and carry;
+        end loop;
+        return r;
+    end function increment16;
 
     signal alu_a      : bit_vector(7 downto 0)   := (others => '0');
     signal alu_b      : bit_vector(7 downto 0)   := (others => '0');
@@ -169,6 +205,8 @@ architecture Wiring of cpu is
     signal mode_short : bit                     := '0';
 
     --- Instruction Signals
+    signal brk_op        : bit := '0';
+
     signal lit_op        : bit := '0';
     signal lit_read1     : bit := '0';
     signal lit_read2     : bit := '0';
@@ -282,6 +320,79 @@ architecture Wiring of cpu is
     signal ari_push2     : bit := '0';
     signal cmp_op        : bit := '0';
 
+    signal jmp_op        : bit := '0';
+    signal jmp_read      : bit := '0';
+    signal jmp_set       : bit := '0';
+    signal jmp_pop1      : bit := '0';
+    signal jmp_pop2      : bit := '0';
+
+    signal jcn_op        : bit := '0';
+    signal jcn_capture   : bit := '0';
+    signal jcn_pop1      : bit := '0';
+    signal jcn_pop2      : bit := '0';
+    signal jcn_pop3      : bit := '0';
+    signal jcn_condition : bit := '0';
+    signal jcn_set       : bit := '0';
+
+    signal jsr_op        : bit := '0';
+    signal jsr_capture   : bit := '0';
+    signal jsr_pop1      : bit := '0';
+    signal jsr_pop2      : bit := '0';
+    signal jsr_return_capture : bit := '0';
+    signal jsr_push1     : bit := '0';
+    signal jsr_push2     : bit := '0';
+    signal jsr_set       : bit := '0';
+
+    signal jci_op        : bit := '0';
+    signal jmi_op        : bit := '0';
+    signal jsi_op        : bit := '0';
+    signal imm_read1     : bit := '0';
+    signal imm_read2     : bit := '0';
+    signal jci_capture   : bit := '0';
+    signal jci_pop       : bit := '0';
+    signal jci_condition : bit := '0';
+    signal jci_set       : bit := '0';
+    signal jmi_set       : bit := '0';
+    signal jsi_return_capture : bit := '0';
+    signal jsi_push1     : bit := '0';
+    signal jsi_push2     : bit := '0';
+    signal jsi_set       : bit := '0';
+
+    signal ldz_op        : bit := '0';
+    signal stz_op        : bit := '0';
+    signal ldr_op        : bit := '0';
+    signal str_op        : bit := '0';
+    signal lda_op        : bit := '0';
+    signal sta_op        : bit := '0';
+    signal mem_load_op   : bit := '0';
+    signal mem_store_op  : bit := '0';
+    signal mem_capture   : bit := '0';
+    signal mem_read1     : bit := '0';
+    signal mem_read2     : bit := '0';
+    signal mem_write1    : bit := '0';
+    signal mem_write2    : bit := '0';
+    signal mem_read      : bit := '0';
+    signal mem_write     : bit := '0';
+    signal mem_pop1      : bit := '0';
+    signal mem_pop2      : bit := '0';
+    signal mem_pop3      : bit := '0';
+    signal mem_pop4      : bit := '0';
+    signal mem_load_push1 : bit := '0';
+    signal mem_load_push2 : bit := '0';
+    signal mem_zero_page : bit := '0';
+    signal mem_addr_base : bit_vector(15 downto 0) := (others => '0');
+    signal mem_addr_next : bit_vector(15 downto 0) := (others => '0');
+    signal mem_addr      : bit_vector(15 downto 0) := (others => '0');
+    signal mem_write_data : bit_vector(7 downto 0) := (others => '0');
+
+    signal addr_calc     : bit := '0';
+    signal addr_offset   : bit_vector(15 downto 0) := (others => '0');
+    signal pc_fetch      : bit := '0';
+    signal pc_internal_read : bit := '0';
+    signal pc_load       : bit := '0';
+    signal pc_relative_load : bit := '0';
+    signal pc_absolute_load : bit := '0';
+
     signal cycle         : bit_vector(7 downto 0) := (others => '0');
     signal rst_en        : bit := '0';
     signal pc_read       : bit := '0';
@@ -332,7 +443,6 @@ begin
 
 
     tmp0_reg : gpr      port map ( PL => tmp0_in,
-
                                    CLK => CLK,
                                    FLG => tmp0_flg,
                                    DAT => tmp0_out );
@@ -390,7 +500,9 @@ begin
     mode_ret    <= ir_out(6);
     mode_short  <= ir_out(5);
 
-    lit_op      <= op_sel(0) and ir_out(7) and not RST;
+    brk_op      <= op_sel(0) and not mode_keep and not mode_ret and not mode_short and cycle(1) and not RST;
+
+    lit_op      <= op_sel(0)  and mode_keep  and not RST;
     lit_read1   <= lit_op and not mode_short and cycle(2);
     lit_read2   <= lit_op and     mode_short and cycle(2);
     lit_read3   <= lit_op and     mode_short and cycle(3);
@@ -513,6 +625,78 @@ begin
                 or (ari_op and mode_short and not mode_keep and not op_sel(31) and cycle(6)))
                 and not cmp_op;
 
+
+    jmp_op      <= op_sel(12) and not RST;
+    jmp_read    <= jmp_op and cycle(1);
+    jmp_set     <= jmp_op and cycle(2);
+    jmp_pop1    <= jmp_op and not mode_keep and cycle(1);
+    jmp_pop2    <= jmp_op and mode_short and not mode_keep and cycle(2);
+
+    jcn_op      <= op_sel(13) and not RST;
+    jcn_capture <= jcn_op and cycle(1);
+    jcn_pop1    <= jcn_op and not mode_keep and cycle(1);
+    jcn_pop2    <= jcn_op and not mode_keep and cycle(2);
+    jcn_pop3    <= jcn_op and mode_short and not mode_keep and cycle(3);
+    jcn_condition <= (not mode_short and
+                      (tmp1_out(7) or tmp1_out(6) or tmp1_out(5) or tmp1_out(4) or
+                       tmp1_out(3) or tmp1_out(2) or tmp1_out(1) or tmp1_out(0)))
+                  or (mode_short and
+                      (tmp2_out(7) or tmp2_out(6) or tmp2_out(5) or tmp2_out(4) or
+                       tmp2_out(3) or tmp2_out(2) or tmp2_out(1) or tmp2_out(0)));
+    jcn_set     <= jcn_op and jcn_condition and cycle(2);
+
+    jsr_op      <= op_sel(14) and not RST;
+    jsr_capture <= jsr_op and cycle(1);
+    jsr_pop1    <= jsr_op and not mode_keep and cycle(1);
+    jsr_pop2    <= jsr_op and mode_short and not mode_keep and cycle(2);
+    jsr_return_capture <= jsr_op and cycle(2);
+    jsr_push1   <= jsr_op and cycle(3);
+    jsr_push2   <= jsr_op and cycle(4);
+    jsr_set     <= jsr_op and cycle(2);
+
+    jci_op      <= op_sel(0) and not mode_keep and not mode_ret and mode_short and not RST;
+    jmi_op      <= op_sel(0) and not mode_keep and mode_ret and not mode_short and not RST;
+    jsi_op      <= op_sel(0) and not mode_keep and mode_ret and mode_short and not RST;
+    imm_read1   <= (jci_op or jmi_op or jsi_op) and cycle(2);
+    imm_read2   <= (jci_op or jmi_op or jsi_op) and cycle(3);
+    jci_capture <= jci_op and cycle(1);
+    jci_pop     <= jci_capture;
+    jci_condition <= tmp2_out(7) or tmp2_out(6) or tmp2_out(5) or tmp2_out(4) or
+                     tmp2_out(3) or tmp2_out(2) or tmp2_out(1) or tmp2_out(0);
+    jci_set     <= jci_op and jci_condition and cycle(4);
+    jmi_set     <= jmi_op and cycle(4);
+    jsi_return_capture <= jsi_op and cycle(4);
+    jsi_push1   <= jsi_op and cycle(5);
+    jsi_push2   <= jsi_op and cycle(6);
+    jsi_set     <= jsi_op and cycle(6);
+
+    ldz_op      <= op_sel(16) and not RST;
+    stz_op      <= op_sel(17) and not RST;
+    ldr_op      <= op_sel(18) and not RST;
+    str_op      <= op_sel(19) and not RST;
+    lda_op      <= op_sel(20) and not RST;
+    sta_op      <= op_sel(21) and not RST;
+
+    mem_load_op  <= ldz_op or ldr_op or lda_op;
+    mem_store_op <= stz_op or str_op or sta_op;
+    mem_capture  <= (mem_load_op or mem_store_op) and cycle(1);
+    mem_read1    <= mem_load_op and cycle(2);
+    mem_read2    <= mem_load_op and mode_short and cycle(3);
+    mem_write1   <= mem_store_op and cycle(2);
+    mem_write2   <= mem_store_op and mode_short and cycle(3);
+    mem_read     <= mem_read1 or mem_read2;
+    mem_write    <= mem_write1 or mem_write2;
+
+    mem_pop1 <= (mem_load_op or mem_store_op) and not mode_keep and cycle(1);
+    mem_pop2 <= (lda_op or mem_store_op) and not mode_keep and cycle(2);
+    mem_pop3 <= (((stz_op or str_op) and mode_short) or sta_op) and not mode_keep and cycle(3);
+    mem_pop4 <= sta_op and mode_short and not mode_keep and cycle(4);
+
+    mem_load_push1 <= (mem_load_op and not mode_short and cycle(3))
+                   or (mem_load_op and mode_short and cycle(4));
+    mem_load_push2 <= mem_load_op and mode_short and cycle(5);
+    mem_zero_page  <= ldz_op or stz_op;
+
     ---
     --- ALU Connections
     ---
@@ -521,14 +705,28 @@ begin
         alu_b(i) <= src_t0(i);
     end generate alu_a_gen;
 
-    alu_modf <= ir_out(7 downto 5);
+    alu_modf <= "001" when addr_calc = '1' else ir_out(7 downto 5);
+
+    addr_calc <= ((jmp_op or jcn_op or jsr_op) and not mode_short and cycle(2))
+              or ((ldr_op or str_op) and (cycle(2) or cycle(3)))
+              or ((jci_op or jmi_op) and cycle(4))
+              or (jsi_op and cycle(6));
+
+    addr_offset <= tmp0_out & tmp1_out
+                when (jci_op = '1' or jmi_op = '1' or jsi_op = '1')
+                else sign_extend8(tmp0_out);
 
     alu_ext_a_gen : for i in 0 to 7 generate
-        alu_ext_a(i)     <= (src_t1(i) and op_sel(31)) or (src_t2(i) and not op_sel(31));
-        alu_ext_a(i + 8) <= (src_t2(i) and op_sel(31)) or (src_t3(i) and not op_sel(31));
+        alu_ext_a(i) <= (not addr_calc and
+                         ((src_t1(i) and op_sel(31)) or (src_t2(i) and not op_sel(31))))
+                      or (addr_calc and pc_out(i));
+        alu_ext_a(i + 8) <= (not addr_calc and
+                             ((src_t2(i) and op_sel(31)) or (src_t3(i) and not op_sel(31))))
+                          or (addr_calc and pc_out(i + 8));
 
-        alu_ext_b(i)     <= src_t0(i);
-        alu_ext_b(i + 8) <= src_t1(i) and not op_sel(31);
+        alu_ext_b(i) <= (not addr_calc and src_t0(i)) or (addr_calc and addr_offset(i));
+        alu_ext_b(i + 8) <= (not addr_calc and src_t1(i) and not op_sel(31))
+                          or (addr_calc and addr_offset(i + 8));
     end generate alu_ext_a_gen;
 
     alu_op(11) <= op_sel(31);
@@ -539,7 +737,7 @@ begin
     alu_op(6)  <= op_sel(9);
     alu_op(5)  <= op_sel(10);
     alu_op(4)  <= op_sel(11);
-    alu_op(3)  <= op_sel(24) or inc_op;
+    alu_op(3)  <= op_sel(24) or inc_op or addr_calc;
     alu_op(2)  <= op_sel(25);
     alu_op(1)  <= op_sel(26);
     alu_op(0)  <= op_sel(27);
@@ -556,41 +754,53 @@ begin
 
     ---
     --- Temporary Registers
-
     ---
-    tmp0_in_gen : for i in 0 to 7 generate
+
+    tmp_in_gen : for i in 0 to 7 generate
         tmp0_in(i) <= (inc_capture and alu_res(i))
                     or ((ari_capture and not mode_short) and alu_res(i))
                     or ((ari_capture and mode_short) and alu_ext_res(i))
-                    or ((nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture
-                         or swp2_capture or rot2_capture) and src_t0(i));
+                    or ((   nip_capture or swp_capture
+                         or rot_capture or sth_capture
+                         or ovr_capture or dup_capture
+                         or swp2_capture or rot2_capture
+                         or jmp_read or jcn_capture or jsr_capture or mem_capture) and src_t0(i))
+                    or (imm_read1 and DIN(i));
 
-        tmp1_in(i) <= ((inc_capture and mode_short) and inc_high(i))
-                    or ((ari_capture and mode_short) and alu_ext_res(i + 8))
-
-                    or ((not (inc_capture and mode_short) and not (ari_capture and mode_short))
-                        and (nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture
-                             or swp2_capture or rot2_capture)
-
-                        and src_t1(i));
+        tmp1_in(i) <= (inc_capture and mode_short and inc_high(i))
+                    or (ari_capture and mode_short and alu_ext_res(i + 8))
+                    or ((nip_capture or swp_capture or rot_capture or sth_capture
+                         or ovr_capture or dup_capture or swp2_capture or rot2_capture
+                         or (jmp_read and mode_short) or jcn_capture or (jsr_capture and mode_short)
+                         or mem_capture) and src_t1(i))
+                    or (imm_read2 and DIN(i));
 
         tmp2_in(i) <= ((rot_capture or ovr_capture or swp2_capture or rot2_capture) and src_t2(i))
+                    or ((jcn_capture and mode_short) and src_t2(i))
+                    or (jci_capture and src_t0(i))
+                    or ((mem_capture and ((sta_op) or ((stz_op or str_op) and mode_short))) and src_t2(i))
+                    or (jsr_return_capture and pc_out(i + 8))
+                    or (jsi_return_capture and pc_out(i + 8))
+                    or (mem_read1 and DIN(i))
                     or (lit_read3 and DIN(i));
         tmp3_in(i) <= ((ovr_capture or swp2_capture or rot2_capture) and src_t3(i))
+                    or (mem_capture and sta_op and mode_short and src_t3(i))
+                    or (jsr_return_capture and pc_out(i))
+                    or (jsi_return_capture and pc_out(i))
+                    or (mem_read2 and DIN(i))
                     or ((lit_read1 or lit_read2) and DIN(i));
         tmp4_in(i) <= rot2_capture and src_t4(i);
         tmp5_in(i) <= rot2_capture and src_t5(i);
-    end generate tmp0_in_gen;
+    end generate tmp_in_gen;
 
     tmp0_flg(0) <= RST;
     tmp0_flg(1) <= '0';
     tmp0_flg(2) <= '0';
     tmp0_flg(3) <= '0';
-
     tmp0_flg(4) <= '0';
     tmp0_flg(5) <= '0';
     tmp0_flg(6) <= inc_capture or ari_capture or nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture
-                 or swp2_capture or rot2_capture;
+                 or swp2_capture or rot2_capture or jmp_read or jcn_capture or jsr_capture or mem_capture or imm_read1;
     tmp0_flg(7) <= '1';
 
     tmp1_flg(0) <= RST;
@@ -601,7 +811,8 @@ begin
     tmp1_flg(5) <= '0';
     tmp1_flg(6) <= inc_capture or (ari_capture and mode_short)
                  or nip_capture or swp_capture or rot_capture or sth_capture or ovr_capture or dup_capture
-                 or swp2_capture or rot2_capture;
+                 or swp2_capture or rot2_capture or (jmp_read and mode_short) or jcn_capture
+                 or (jsr_capture and mode_short) or mem_capture or imm_read2;
     tmp1_flg(7) <= '1';
 
     tmp2_flg(0) <= RST;
@@ -610,7 +821,10 @@ begin
     tmp2_flg(3) <= '0';
     tmp2_flg(4) <= '0';
     tmp2_flg(5) <= '0';
-    tmp2_flg(6) <= rot_capture or ovr_capture or swp2_capture or rot2_capture or lit_read3;
+    tmp2_flg(6) <= rot_capture or ovr_capture or swp2_capture or rot2_capture or lit_read3
+                 or (jcn_capture and mode_short) or jci_capture
+                 or (mem_capture and (sta_op or ((stz_op or str_op) and mode_short)))
+                 or jsr_return_capture or jsi_return_capture or mem_read1;
     tmp2_flg(7) <= '1';
 
     tmp3_flg(0) <= RST;
@@ -619,7 +833,9 @@ begin
     tmp3_flg(3) <= '0';
     tmp3_flg(4) <= '0';
     tmp3_flg(5) <= '0';
-    tmp3_flg(6) <= ovr_capture or swp2_capture or rot2_capture or lit_read1 or lit_read2;
+    tmp3_flg(6) <= ovr_capture or swp2_capture or rot2_capture or lit_read1 or lit_read2
+                 or (mem_capture and sta_op and mode_short)
+                 or jsr_return_capture or jsi_return_capture or mem_read2;
     tmp3_flg(7) <= '1';
 
 
@@ -666,7 +882,11 @@ begin
                or swp_pop1 or swp_pop2
                or rot_pop1 or rot_pop2 or rot_pop3
                or sth_pop1 or sth_pop2
-               or ari_pop1 or ari_pop2 or ari_pop3 or ari_pop4;
+               or ari_pop1 or ari_pop2 or ari_pop3 or ari_pop4
+               or jmp_pop1 or jmp_pop2
+               or jcn_pop1 or jcn_pop2 or jcn_pop3
+               or jsr_pop1 or jsr_pop2 or jci_pop
+               or mem_pop1 or mem_pop2 or mem_pop3 or mem_pop4;
 
     src_push <=    lit_push1 or lit_push2 or lit_push3
                 or inc_push1 or inc_push2 or inc_push3 or inc_push4 or inc_push5
@@ -678,9 +898,10 @@ begin
                 or ovr_push6 or ovr_push7 or ovr_push8 or ovr_push9
                 or swp2_push1 or swp2_push2 or swp2_push3 or swp2_push4
                 or rot2_push1 or rot2_push2 or rot2_push3 or rot2_push4 or rot2_push5 or rot2_push6
-                or ari_push1 or ari_push2;
+                or ari_push1 or ari_push2
+                or mem_load_push1 or mem_load_push2 or jsi_push1 or jsi_push2;
 
-    dst_push <= sth_push1 or sth_push2 or sth_push3;
+    dst_push <= sth_push1 or sth_push2 or sth_push3 or jsr_push1 or jsr_push2;
 
     src_din_gen : for i in 0 to 7 generate
         src_din(i) <=    ((lit_push1 or lit_push2) and tmp3_out(i))
@@ -719,11 +940,15 @@ begin
                       or (rot2_push3 and tmp1_out(i))
                       or (rot2_push4 and tmp0_out(i))
                       or (rot2_push5 and tmp5_out(i))
-                      or (rot2_push6 and tmp4_out(i));
+                      or (rot2_push6 and tmp4_out(i))
+                      or ((mem_load_push1 or jsi_push1) and tmp2_out(i))
+                      or ((mem_load_push2 or jsi_push2) and tmp3_out(i));
 
         dst_din(i) <= (sth_push1 and not mode_short and tmp0_out(i))
                     or (sth_push2 and mode_short and tmp1_out(i))
-                    or (sth_push3 and mode_short and tmp0_out(i));
+                    or (sth_push3 and mode_short and tmp0_out(i))
+                    or (jsr_push1 and tmp2_out(i))
+                    or (jsr_push2 and tmp3_out(i));
 
         wst_din(i) <= (not mode_ret and src_din(i)) or (mode_ret and dst_din(i));
         rst_din(i) <= (mode_ret and src_din(i)) or (not mode_ret and dst_din(i));
@@ -737,16 +962,38 @@ begin
     ---
     --- Program Counter and Instruction Register
     ---
-    pc_read <= cycle(0) or lit_read1 or lit_read2 or lit_read3;
-    pc_inc  <= cycle(1) or lit_read1 or lit_read2 or lit_read3;
+    pc_fetch <= cycle(0) or lit_read1 or lit_read2 or lit_read3 or imm_read1 or imm_read2;
 
+    pc_internal_read <= ((jmp_op or jcn_op) and not mode_short and cycle(2))
+                      or (jsr_op and cycle(2))
+                      or ((ldr_op or str_op) and (cycle(2) or cycle(3)))
+                      or ((jci_op or jmi_op or jsi_op) and cycle(4))
+                      or (jsi_op and cycle(6));
+
+    pc_read <= pc_fetch or pc_internal_read;
+    pc_inc  <= cycle(1) or lit_read1 or lit_read2 or lit_read3 or imm_read1 or imm_read2;
+
+    pc_relative_load <= (jmp_set and not mode_short)
+                     or (jcn_set and not mode_short)
+                     or (jsr_set and not mode_short)
+                     or jci_set or jmi_set or jsi_set;
+    pc_absolute_load <= (jmp_set and mode_short)
+                     or (jcn_set and mode_short)
+                     or (jsr_set and mode_short);
+    pc_load <= pc_relative_load or pc_absolute_load;
+
+    pc_in <= alu_ext_res when pc_relative_load = '1' else
+             (tmp1_out & tmp0_out) when pc_absolute_load = '1' else
+             pc_reset;
+
+    -- Read (7), Write (6), Invert (5), ShiftR (4), ShiftL (3), Inc (2), Dcr (1), Reset (0)
     pc_stat(0) <= '0';
     pc_stat(1) <= '0';
     pc_stat(2) <= pc_inc and not RST;
     pc_stat(3) <= '0';
     pc_stat(4) <= '0';
     pc_stat(5) <= '0';
-    pc_stat(6) <= RST;
+    pc_stat(6) <= RST or pc_load;
     pc_stat(7) <= pc_read and not RST;
 
     ir_in      <= dbus_in;
@@ -762,9 +1009,35 @@ begin
 
     dbus_in <= DIN;
 
-    dbus_out(23 downto 16) <= (others => '0');
-    dbus_out(15 downto 0)  <= pc_out;
+    -- Address/data bus: instruction fetch uses PC; memory ops use mem_addr.
+    dbus_out(23 downto 16) <= mem_write_data when mem_write = '1' else (others => '0');
+    dbus_out(15 downto 0)  <= mem_addr when (mem_read or mem_write) = '1' else pc_out;
     DOUT <= dbus_out;
+
+    --- Status Flag Setting
+    --- Await (7)
+    SFLG(7) <= brk_op;
+
+    -- Memory address selection.
+    mem_addr_gen : for i in 0 to 7 generate
+        mem_addr_base(i) <= ((ldz_op or stz_op or lda_op or sta_op) and tmp0_out(i))
+                          or ((ldr_op or str_op) and alu_ext_res(i));
+        mem_addr_base(i + 8) <= ((lda_op or sta_op) and tmp1_out(i))
+                              or ((ldr_op or str_op) and alu_ext_res(i + 8));
+    end generate mem_addr_gen;
+
+    mem_addr_next <= (x"00" & increment8(mem_addr_base(7 downto 0))) when mem_zero_page = '1'
+                     else increment16(mem_addr_base);
+    mem_addr <= mem_addr_next when (mem_read2 or mem_write2) = '1' else mem_addr_base;
+
+    mem_write_gen : for i in 0 to 7 generate
+        mem_write_data(i) <= ((stz_op or str_op) and not mode_short and mem_write1 and tmp1_out(i))
+                           or ((stz_op or str_op) and mode_short and mem_write1 and tmp2_out(i))
+                           or (sta_op and not mode_short and mem_write1 and tmp2_out(i))
+                           or (sta_op and mode_short and mem_write1 and tmp3_out(i))
+                           or ((stz_op or str_op) and mode_short and mem_write2 and tmp1_out(i))
+                           or (sta_op and mode_short and mem_write2 and tmp2_out(i));
+    end generate mem_write_gen;
 
     rflg_out(0) <= '0';
     rflg_out(1) <= '0';
@@ -772,8 +1045,8 @@ begin
     rflg_out(3) <= '0';
     rflg_out(4) <= '0';
     rflg_out(5) <= '0';
-    rflg_out(6) <= '0';
-    rflg_out(7) <= pc_read and not RST;
+    rflg_out(6) <= mem_write and not RST;
+    rflg_out(7) <= (pc_fetch or mem_read) and not RST;
     RFLG <= rflg_out;
 
     rst_en <= RST;

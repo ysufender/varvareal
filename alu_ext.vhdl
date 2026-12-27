@@ -1,6 +1,7 @@
 entity alu_ext is
     port ( A    : in  bit_vector(15 downto 0);
            B    : in  bit_vector(15 downto 0);
+    -- SHF (11), XOR (10), OR (9), AND (8), EQU (7), NEQ (6), GT (5), LT (4), Add (3), Sub (2), Mul (1), Div (0)
            OP   : in  bit_vector(11 downto 0);
            MODF : in  bit_vector(2 downto 0);
            SFLG : out bit_vector(3 downto 0);

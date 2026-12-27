@@ -1,9 +1,10 @@
 entity varvareal is
-    port ( CLK      : in bit;
-           RST      : in bit;
-           BOOT_EN  : in bit;
-           BOOT_ADR : in bit_vector(15 downto 0);
-           BOOT_DAT : in bit_vector(7 downto 0));
+    port ( CLK      : in  bit;
+           RST      : in  bit;
+           BOOT_EN  : in  bit;
+           BOOT_ADR : in  bit_vector(15 downto 0);
+           BOOT_DAT : in  bit_vector(7 downto 0);
+           SFLG     : out bit_vector(7 downto 0));
 end varvareal;
 
 architecture Wiring of varvareal is
@@ -17,7 +18,8 @@ architecture Wiring of varvareal is
 
                -- Request Flags
                -- Read (7), Write (6), Invert (5), ShiftR (4), ShiftL (3), Inc (2), Dcr (1), Reset (0)
-               RFLG: out bit_vector(7 downto 0));
+               RFLG: out bit_vector(7 downto 0);
+               SFLG: out bit_vector(7 downto 0));
     end component;
 
     component ram_ext_opt
@@ -42,7 +44,8 @@ begin
                           RST  => RST,
                           DIN  => cpu_din,
                           DOUT => cpu_dbus,
-                          RFLG => rflg );
+                          RFLG => rflg,
+                          SFLG => SFLG);
 
     ram0 : ram_ext_opt port map ( ADR => ram_adr,
                                   PL  => ram_pl,

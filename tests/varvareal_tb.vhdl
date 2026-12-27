@@ -4,8 +4,11 @@ end varvareal_tb;
 architecture Behavioral of varvareal_tb is
     constant boot_start : bit_vector(15 downto 0) := "0000000100000000";
 
-    signal clk      : bit := '0';
+    signal clk_hard : bit := '0';
+    signal clk_soft : bit := '0';
     signal rst      : bit := '1';
+
+    signal sflg     : bit_vector(7 downto 0) := (others => '0');
 
     signal boot_en  : bit := '1';
     signal boot_adr : bit_vector(15 downto 0) := "0000000100000000";
@@ -36,14 +39,15 @@ architecture Behavioral of varvareal_tb is
 
 begin
     varvareal0 : entity work.varvareal
-        port map ( CLK      => clk,
+        port map ( CLK      => clk_soft,
                    RST      => rst,
                    BOOT_EN  => boot_en,
                    BOOT_ADR => boot_adr,
-                   BOOT_DAT => boot_dat );
+                   BOOT_DAT => boot_dat,
+                   SFLG     => sflg);
 
     rom0 : entity work.rom_opt
-        port map ( CLK  => clk,
+        port map ( CLK  => clk_hard,
                    ADR  => boot_adr,
                    R    => boot_en,
                    DAT  => rom_dat,
@@ -51,11 +55,13 @@ begin
 
     boot_dat <= rom_dat;
 
+    clk_soft <= clk_hard and not sflg(7);
+
     clock_gen : process
     begin
         loop
-            wait for 5 ns;
-            clk <= not clk;
+            wait for 1 ns;
+            clk_hard <= not clk_hard;
         end loop;
     end process;
 
@@ -80,15 +86,14 @@ begin
             wait for 1 ns;
 
             -- RAM writes on the falling edge.
-            wait until clk'event and clk = '0';
+            wait until clk_hard'event and clk_hard = '0';
         end loop;
 
         -- Last RAM write has completed.
         boot_en <= '0';
 
         -- Keep CPU reset asserted for another falling edge.
-        wait until clk'event and clk = '0';
-        wait for 1 ns;
+        wait until clk_hard'event and clk_hard = '0';
 
         rst <= '0';
 
