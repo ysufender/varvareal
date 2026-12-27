@@ -46,7 +46,6 @@ architecture Wiring of cpu is
                B   : in  bit_vector(7 downto 0);
 
                OP  : in  bit_vector(11 downto 0);
-               -- UXN Instruction Modifiers
                -- Reserved Status Flags
                SFLG: out bit_vector(3 downto 0);
                RES : out bit_vector(7 downto 0));
@@ -399,10 +398,6 @@ begin
     lit_push2   <= lit_op and     mode_short and cycle(3);
     lit_push3   <= lit_op and     mode_short and cycle(4);
 
-    pop_op      <= op_sel(2) and not RST;
-    pop_exec1   <= pop_op and not mode_keep and cycle(1);
-    pop_exec2   <= pop_op and mode_short and not mode_keep and cycle(2);
-
     inc_op      <= op_sel(1) and not RST;
     inc_capture <= inc_op and cycle(1);
     inc_pop1    <= inc_op and not mode_keep and cycle(1);
@@ -413,16 +408,18 @@ begin
     inc_push4   <= inc_op and mode_short and mode_keep and cycle(2);
     inc_push5   <= inc_op and mode_short and mode_keep and cycle(3);
 
+    pop_op      <= op_sel(2) and not RST;
+    pop_exec1   <= pop_op and not mode_keep and cycle(1);
+    pop_exec2   <= pop_op and mode_short and not mode_keep and cycle(2);
+
     nip_op      <= op_sel(3) and not RST;
     nip_capture <= nip_op and cycle(1);
-
     nip_pop1    <= nip_op and not mode_keep and cycle(1);
     nip_pop2    <= nip_op and not mode_keep and cycle(2);
     nip_pop3    <= nip_op and mode_short and not mode_keep and cycle(3);
     nip_pop4    <= nip_op and mode_short and not mode_keep and cycle(4);
     nip_push1   <= nip_op and not mode_short and not mode_keep and cycle(3);
     nip_push2   <= nip_op and not mode_short and mode_keep and cycle(2);
-
     nip_push3   <= nip_op and mode_short and not mode_keep and cycle(5);
     nip_push4   <= nip_op and mode_short and not mode_keep and cycle(6);
     nip_push5   <= nip_op and mode_short and mode_keep and cycle(2);
@@ -435,6 +432,13 @@ begin
     swp_push1   <= swp_op and ((not mode_keep and cycle(3)) or (mode_keep and cycle(2)));
     swp_push2   <= swp_op and ((not mode_keep and cycle(4)) or (mode_keep and cycle(3)));
 
+    swp2_op      <= op_sel(4) and mode_short and not RST;
+    swp2_capture <= swp2_op and mode_keep and cycle(1);
+    swp2_direct  <= swp2_op and not mode_keep and cycle(1);
+    swp2_push1   <= swp2_op and mode_keep and cycle(2);
+    swp2_push2   <= swp2_op and mode_keep and cycle(3);
+    swp2_push3   <= swp2_op and mode_keep and cycle(4);
+    swp2_push4   <= swp2_op and mode_keep and cycle(5);
 
     rot_op      <= op_sel(5) and not mode_short and not RST;
     rot_capture <= rot_op and cycle(1);
@@ -444,14 +448,6 @@ begin
     rot_push1   <= rot_op and ((not mode_keep and cycle(4)) or (mode_keep and cycle(2)));
     rot_push2   <= rot_op and ((not mode_keep and cycle(5)) or (mode_keep and cycle(3)));
     rot_push3   <= rot_op and ((not mode_keep and cycle(6)) or (mode_keep and cycle(4)));
-
-    swp2_op      <= op_sel(4) and mode_short and not RST;
-    swp2_capture <= swp2_op and mode_keep and cycle(1);
-    swp2_direct  <= swp2_op and not mode_keep and cycle(1);
-    swp2_push1   <= swp2_op and mode_keep and cycle(2);
-    swp2_push2   <= swp2_op and mode_keep and cycle(3);
-    swp2_push3   <= swp2_op and mode_keep and cycle(4);
-    swp2_push4   <= swp2_op and mode_keep and cycle(5);
 
     rot2_op      <= op_sel(5) and mode_short and not RST;
     rot2_capture <= rot2_op and mode_keep and cycle(1);
@@ -498,6 +494,7 @@ begin
                     or op_sel(24) or op_sel(25) or op_sel(26) or op_sel(27)
                     or op_sel(28) or op_sel(29) or op_sel(30) or op_sel(31))
                     and not RST;
+
     -- EQU/NEQ/GTH/LTH always push one byte, even in short mode
     cmp_op      <= op_sel(8) or op_sel(9) or op_sel(10) or op_sel(11);
     ari_capture <= ari_op and cycle(1);
