@@ -20,5 +20,6 @@ thirdparty/uxncli/bin/uxncli thirdparty/drifblim.rom boot.tal build/boot.rom
 hexdump build/boot.rom > build/boot.hex
 
 ghdl --clean
-ghdl -a *.vhdl
-ghdl gen-makefile $1 > Makefile
+ghdl -i *.vhdl tests/"$1"_tb.vhdl
+ghdl -m "$1"_tb
+ghdl gen-makefile "$1"_tb > Makefile

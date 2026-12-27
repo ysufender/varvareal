@@ -6,7 +6,7 @@ entity mul_ext is
 end mul_ext;
 
 architecture Wiring of mul_ext is
-    component addsubber
+    component addsubber_ext
         port ( A   : in  bit_vector(15 downto 0);
                B   : in  bit_vector(15 downto 0);
                SUB : in  bit;
@@ -35,11 +35,11 @@ begin
 
     sums_gen : for i in 1 to 15 generate
         first : if i = 1 generate
-            add0 : addsubber port map (A => rows(0), B => rows(1), SUB => '0', CIN => '0',
+            add0 : addsubber_ext port map (A => rows(0), B => rows(1), SUB => '0', CIN => '0',
                                        SUM => sums(0), COUT => carry(0));
         end generate first;
         rest : if i > 1 generate
-            addn : addsubber port map (A => sums(i - 2), B => rows(i), SUB => '0', CIN => '0',
+            addn : addsubber_ext port map (A => sums(i - 2), B => rows(i), SUB => '0', CIN => '0',
                                        SUM => sums(i - 1), COUT => carry(i - 1));
         end generate rest;
     end generate sums_gen;

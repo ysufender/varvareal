@@ -80,7 +80,7 @@ begin
     -- Shift
     --
 
-    shf_unit : entity work.shf
+    shf_unit : entity work.shf_ext
         port map ( A   => A,
                    B   => B(7 downto 0),
                    RES => shf_res);

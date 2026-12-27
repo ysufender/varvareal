@@ -102,5 +102,5 @@ begin
                   or (OP(11)           and shf_res(i));
     end generate res_gen;
 
-    SFLG <= (others => '0');
+    SFLG(2 downto 0) <= (others => '0');
 end Wiring;

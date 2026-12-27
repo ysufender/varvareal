@@ -47,7 +47,6 @@ architecture Wiring of cpu is
 
                OP  : in  bit_vector(11 downto 0);
                -- UXN Instruction Modifiers
-               MODF: in  bit_vector(2 downto 0);
                -- Reserved Status Flags
                SFLG: out bit_vector(3 downto 0);
                RES : out bit_vector(7 downto 0));
@@ -158,7 +157,7 @@ architecture Wiring of cpu is
     signal tmp5_out   : bit_vector(7 downto 0)   := (others => '0');
     signal tmp5_flg   : bit_vector(7 downto 0)   := (others => '0');
 
-    signal pc_in      : bit_vector(15 downto 0)  := (others => '0');
+    signal pc_in      : bit_vector(15 downto 0)  := x"0100";  -- reset vector
     signal pc_out     : bit_vector(15 downto 0)  := (others => '0');
     signal pc_stat    : bit_vector(7 downto 0)   := (others => '0');
     signal ir_in      : bit_vector(7 downto 0)   := (others => '0');
@@ -282,6 +281,7 @@ architecture Wiring of cpu is
     signal ari_pop4      : bit := '0';
     signal ari_push1     : bit := '0';
     signal ari_push2     : bit := '0';
+    signal cmp_op        : bit := '0';
 
     signal cycle         : bit_vector(7 downto 0) := (others => '0');
     signal rst_en        : bit := '0';
@@ -374,7 +374,6 @@ begin
     aluphy   : alu      port map ( A    => alu_a,
                                    B    => alu_b,
                                    OP   => alu_op,
-                                   MODF => alu_modf,
                                    SFLG => alu_sflg,
                                    RES  => alu_res );
 
@@ -499,6 +498,8 @@ begin
                     or op_sel(24) or op_sel(25) or op_sel(26) or op_sel(27)
                     or op_sel(28) or op_sel(29) or op_sel(30) or op_sel(31))
                     and not RST;
+    -- EQU/NEQ/GTH/LTH always push one byte, even in short mode
+    cmp_op      <= op_sel(8) or op_sel(9) or op_sel(10) or op_sel(11);
     ari_capture <= ari_op and cycle(1);
     ari_pop1    <= ari_op and not mode_keep and cycle(1);
     ari_pop2    <= ari_op and not mode_keep and cycle(2);
@@ -510,9 +511,10 @@ begin
                 or (ari_op and mode_short and not mode_keep and op_sel(31) and cycle(4))
                 or (ari_op and mode_short and not mode_keep and not op_sel(31) and cycle(5));
 
-    ari_push2   <= (ari_op and mode_short and mode_keep and cycle(3))
+    ari_push2   <= ((ari_op and mode_short and mode_keep and cycle(3))
                 or (ari_op and mode_short and not mode_keep and op_sel(31) and cycle(5))
-                or (ari_op and mode_short and not mode_keep and not op_sel(31) and cycle(6));
+                or (ari_op and mode_short and not mode_keep and not op_sel(31) and cycle(6)))
+                and not cmp_op;
 
     ---
     --- ALU Connections
@@ -687,8 +689,8 @@ begin
         src_din(i) <=    ((lit_push1 or lit_push2) and tmp3_out(i))
                       or (lit_push3 and tmp2_out(i))
                       or ((inc_push1 or nip_push1 or nip_push2) and tmp0_out(i))
-                      or (ari_push1 and not mode_short and tmp0_out(i))
-                      or (ari_push1 and mode_short and tmp1_out(i))
+                      or (ari_push1 and (not mode_short or cmp_op) and tmp0_out(i))
+                      or (ari_push1 and mode_short and not cmp_op and tmp1_out(i))
                       or (ari_push2 and tmp0_out(i))
                       or ((inc_push2 or nip_push3 or nip_push5) and tmp1_out(i))
                       or ((inc_push3 or inc_push5 or nip_push4 or nip_push6) and tmp0_out(i))
